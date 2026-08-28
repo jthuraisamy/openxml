@@ -127,7 +127,13 @@ function openFromZip(zip, pkg) {
 
             // Use getter asText() to get the text content of zipFile.
             // Detail https://stuk.github.io/jszip/documentation/upgrade_guide.html
-            var newPart = new openXml.OpenXmlPart(pkg, f2, null, null, zipFile.asText());
+            var newPart;
+
+            if (!openXml.util.endsWith(f, 'xml') && !openXml.util.endsWith(f, 'rels')) {
+                newPart = new openXml.OpenXmlPart(pkg, f2, null, null, zipFile.asBinary());
+            } else {
+                newPart = new openXml.OpenXmlPart(pkg, f2, null, null, zipFile.asText());
+            }
             pkg.parts[f2] = newPart;
 
         }
@@ -144,6 +150,9 @@ function openFromZip(zip, pkg) {
         var ct = pkg.getContentType(part);
         var thisPart = pkg.parts[part];
         thisPart.contentType = ct;
+        if (!ct) {
+            continue;
+        }
         if (openXml.util.endsWith(ct, "xml")) {
             thisPart.partType = "xml";
         }
@@ -324,7 +333,7 @@ function saveToZip(that) {
                 var cte = that.ctXDoc.getRoot().elements(CT.Override).firstOrDefault(function (e) {
                     return e.attribute("PartName").value === part;
                 });
-                if (cte === null) {
+                if (cte === null || cte == undefined) {
                     var extension = part
                         .substring(part.lastIndexOf('.') + 1)
                         .toLowerCase();
@@ -460,7 +469,7 @@ openXml.OpenXmlPackage.prototype.saveToFlatOpc = function () {
                     var b = ctpn === thpn;
                     return b;
                 });
-                if (cte === null) {
+                if (cte === null || cte == undefined) {
                     var extension = part
                         .substring(part.lastIndexOf('.') + 1).toLowerCase();
                     var dct = this.ctXDoc.getRoot().elements(CT.Default).firstOrDefault(function (e) {
@@ -882,7 +891,7 @@ openXml.OpenXmlPackage.prototype.getContentType = function (uri) {
             .firstOrDefault(function (d) {
                 return d.attribute("Extension").value === ext;
             });
-        if (dct !== null) {
+        if (dct) {
             return dct.attribute("ContentType").value;
         }
         return null;
@@ -1107,6 +1116,14 @@ openXml.OpenXmlPart.prototype.deleteRelationship = function (relationshipId) {
 
 openXml.OpenXmlPart.prototype.wordprocessingCommentsPart = function () {
     return this.getPartByRelationshipType(openXml.relationshipTypes.wordprocessingComments);
+};
+
+openXml.OpenXmlPart.prototype.wordprocessingCommentsExtendedPart = function () {
+    return this.getPartByRelationshipType(openXml.relationshipTypes.wordprocessingCommentsExtended);
+};
+
+openXml.OpenXmlPart.prototype.wordprocessingCommentsIdsPart = function () {
+    return this.getPartByRelationshipType(openXml.relationshipTypes.wordprocessingCommentsIds);
 };
 
 openXml.OpenXmlPart.prototype.fontTablePart = function () {
@@ -1481,6 +1498,7 @@ openXml.util.encode_utf8 = function (s) {
 }
 
 openXml.util.decode_utf8 = function (s) {
+    return s;
     return decodeURIComponent(escape(s));
 }
 
@@ -1920,6 +1938,7 @@ openXml.contentTypes = {
     chartsheet: "application/vnd.openxmlformats-officedocument.spreadsheetml.chartsheet+xml",
     chartStyle: "application/vnd.ms-office.chartstyle+xml",
     commentAuthors: "application/vnd.openxmlformats-officedocument.presentationml.commentAuthors+xml",
+    commentsIds: "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsIds+xml",
     connections: "application/vnd.openxmlformats-officedocument.spreadsheetml.connections+xml",
     coreFileProperties: "application/vnd.openxmlformats-package.core-properties+xml",
     customFileProperties: "application/vnd.openxmlformats-officedocument.custom-properties+xml",
@@ -1987,6 +2006,8 @@ openXml.contentTypes = {
     webSettings: "application/vnd.openxmlformats-officedocument.wordprocessingml.webSettings+xml",
     wordAttachedToolbars: "application/vnd.ms-word.attachedToolbars",
     wordprocessingComments: "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
+    wordprocessingCommentsExtended: "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtended+xml",
+    wordprocessingCommentsIds: "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsIds+xml",
     wordprocessingTemplate: "application/vnd.openxmlformats-officedocument.wordprocessingml.template.main+xml",
     workbook: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml",
     workbookRevisionHeader: "application/vnd.openxmlformats-officedocument.spreadsheetml.revisionHeaders+xml",
@@ -2011,6 +2032,7 @@ openXml.relationshipTypes = {
     chartsheet: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chartsheet",
     chartStyle: "http://schemas.microsoft.com/office/2011/relationships/chartStyle",
     commentAuthors: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/commentAuthors",
+    commentsIds: "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds",
     connections: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/connections",
     coreFileProperties: "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties",
     customFileProperties: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties",
@@ -2070,6 +2092,8 @@ openXml.relationshipTypes = {
     webSettings: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/webSettings",
     wordAttachedToolbars: "http://schemas.microsoft.com/office/2006/relationships/attachedToolbars",
     wordprocessingComments: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments",
+    wordprocessingCommentsExtended: "http://schemas.microsoft.com/office/2011/relationships/commentsExtended",
+    wordprocessingCommentsIds: "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds",
     workbook: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument",
     workbookRevisionHeader: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/revisionHeaders",
     workbookRevisionLog: "http://schemas.openxmlformats.org/officeDocument/2006/relationships/revisionLog",
@@ -2371,6 +2395,7 @@ openXml.A = {
     tailEnd: new XName(aNs, "tailEnd"),
     tbl: new XName(aNs, "tbl"),
     tblBg: new XName(aNs, "tblBg"),
+    tblDescription: new XName(aNs, "tblDescription"),
     tblGrid: new XName(aNs, "tblGrid"),
     tblPr: new XName(aNs, "tblPr"),
     tblStyle: new XName(aNs, "tblStyle"),
@@ -5200,6 +5225,7 @@ openXml.W = {
     tblBorders: new XName(wNs, "tblBorders"),
     tblCellMar: new XName(wNs, "tblCellMar"),
     tblCellSpacing: new XName(wNs, "tblCellSpacing"),
+    tblDescription: new XName(wNs, "tblDescription"),
     tblGrid: new XName(wNs, "tblGrid"),
     tblGridChange: new XName(wNs, "tblGridChange"),
     tblHeader: new XName(wNs, "tblHeader"),
@@ -5442,6 +5468,31 @@ openXml.W14 = {
     xfrm: new XName(w14Ns, "xfrm"),
 }
 var W14 = openXml.W14;
+
+openXml.w15Ns = new XNamespace("http://schemas.microsoft.com/office/word/2012/wordml");
+var w15Ns = openXml.w15Ns;
+openXml.W15 = {
+    appearance: new XName(w15Ns, "appearance"),
+    commentEx: new XName(w15Ns, "commentEx"),
+    commentsEx: new XName(w15Ns, "commentsEx"),
+    contextualSpacing: new XName(w15Ns, "contextualSpacing"),
+    done: new XName(w15Ns, "done"),
+    hidden: new XName(w15Ns, "hidden"),
+    val: new XName(w15Ns, "val"),
+    paraId: new XName(w15Ns, "paraId"),
+    paraIdParent: new XName(w15Ns, "paraIdParent"),
+};
+var W15 = openXml.W15;
+
+openXml.w16cidNs = new XNamespace("http://schemas.microsoft.com/office/word/2016/wordml/cid");
+var w16cidNs = openXml.w16cidNs;
+openXml.W16CID = {
+    commentsIds: new XName(w16cidNs, "commentsIds"),
+    commentId: new XName(w16cidNs, "commentId"),
+    durableId: new XName(w16cidNs, "durableId"),
+    paraId: new XName(w16cidNs, "paraId"),
+};
+var W16CID = openXml.W16CID;
 
 openXml.w3digsigNs = new XNamespace("http://www.w3.org/2000/09/xmldsig#");
 var w3digsigNs = openXml.w3digsigNs;
